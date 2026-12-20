@@ -1,5 +1,7 @@
 # SEO Content Agent
 
+> 🎯 **Pourquoi ce projet ?** Ce projet d'agent a pour but de renforcer mon CV et mon portfolio : https://lucas-dentz-portfolio.vercel.app
+
 Agent [Claude Code](https://claude.com/claude-code) en français qui **recherche des opportunités SEO, rédige et optimise des articles, analyse des performances et prépare leur publication** via une API privée, sans dépendance à un CMS.
 
 Principes : qualité éditoriale avant longueur, aucune donnée SEO inventée, coûts et tokens minimisés, publication impossible sans spécification d'API et confirmation explicite.
