@@ -1,3 +1,4 @@
 config/publishing.json
 .env
 .env.*
+tests/results/

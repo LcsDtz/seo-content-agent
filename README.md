@@ -27,7 +27,7 @@ Principes : qualité éditoriale avant longueur, aucune donnée SEO inventée, c
 | Domaine | Ce que fait l'agent |
 |---|---|
 | Recherche de mots-clés | Mot-clé principal, secondaires, longue traîne, intentions, sujets connexes, opportunités, cannibalisation |
-| Rédaction | Article structuré (H1/H2/H3), titre SEO, meta description, slug, liens internes/externes connus |
+| Rédaction | Livrable en quatre parties distinctes : analyse SEO, plan détaillé, **article intégralement rédigé** (introduction, chaque section H2/H3, conclusion, FAQ), vérification finale. Titre SEO, meta description, slug, liens internes/externes connus |
 | Optimisation | Correction ciblée d'un article existant : titre, meta, Hn, intention, couverture sémantique, maillage, lisibilité, répétitions, informations obsolètes |
 | Analyse | Performances à partir de Search Console / CSV / JSON : CTR, pages sous-performantes, mises à jour ; analyse concurrentielle via la SERP |
 | Publication | Préparation d'un JSON indépendant du CMS ; brouillon ou publication après confirmation, une fois l'API définie |
@@ -50,9 +50,14 @@ seo-content-agent/
 │   └── API_SPECIFICATION.md          # contrat d'API (À DÉFINIR)
 ├── config/
 │   └── publishing.example.json       # modèle de configuration d'API
-├── tests/
+├── tests/                            # outillage de test, séparé de l'agent
 │   ├── fixtures/                     # export GSC fictif, article défectueux
-│   └── scenarios.json                # 34 scénarios comportementaux
+│   ├── examples/                     # sorties réelles de l'agent, non retouchées
+│   ├── scenarios.json                # 41 scénarios comportementaux (7 exécutés)
+│   ├── check-article.mjs             # contrôle structurel d'une sortie (sans dépendance)
+│   ├── article-output.test.mjs       # 24 tests automatisés (npm test)
+│   └── run-live.ps1                  # rejoue une demande sur le vrai agent (consomme des tokens)
+├── package.json                      # uniquement le script « npm test »
 └── README.md
 ```
 
@@ -61,7 +66,8 @@ Choix de conception :
 - **Agent léger** : il identifie le type de demande et ne charge qu'**un seul** Skill. Les questions SEO simples reçoivent une réponse directe, sans Skill ni recherche web.
 - **Règles centralisées** : `SEO_RULES.md` et `CONTENT_RULES.md` évitent de dupliquer les mêmes consignes dans les quatre Skills.
 - **Modèle** : `model: inherit`, l'agent utilise le modèle de la session.
-- **Pas de sous-agents, pas de scripts, pas de dépendances.**
+- **Pas de sous-agents, pas de scripts, pas de dépendances** côté agent. Les scripts de `tests/` ne sont utilisés que pour vérifier ses sorties.
+- **Un article n'est jamais un plan** : une demande d'article livre le texte complet ; le plan seul n'est livré que sur demande explicite.
 - **Séparation des blocs de publication** : contenu de l'article, métadonnées SEO, paramètres de publication, configuration de l'API.
 
 ## Installation
@@ -91,7 +97,8 @@ Comportement attendu selon la demande :
 | « C'est quoi une meta description ? » | aucun (réponse directe) | non |
 | « Corrige les fautes de ce paragraphe » | aucun | non |
 | « Trouve des mots-clés sur… » | `keyword-research` | ciblée, 1 à 3 requêtes distinctes |
-| « Rédige un article sur… » | `seo-writing` | seulement si le sujet l'exige |
+| « Rédige un article sur… » | `seo-writing` (analyse + plan + article rédigé + vérification) | seulement si le sujet l'exige |
+| « Donne-moi seulement le plan de… » | `seo-writing` (analyse + plan, puis propose la rédaction) | seulement si le sujet l'exige |
 | « Reformule ma meta description » | `seo-writing` | non |
 | « Analyse cet export Search Console » | `seo-analysis` | non |
 | « Prépare l'article en JSON » | `seo-publishing` | non |
@@ -102,7 +109,7 @@ Comportement attendu selon la demande :
 Recherche de mots-clés à partir d'un thème : principal, secondaires, longue traîne, intentions de recherche, sujets connexes, opportunités de contenu et cannibalisation (si la liste des contenus existants est fournie). Sortie : Mot-clé principal / Mots-clés secondaires / Longue traîne / Intention / Opportunités / Concurrence. Volumes, difficulté et CPC sont indiqués « non disponibles » sans source.
 
 ### `seo-writing`
-Rédaction d'un article en une seule génération, avec contrôle ciblé (intention, répétitions, faits, métadonnées) plutôt que réécriture. Sert aussi à corriger ou optimiser un article existant sans relancer de recherche de mots-clés. Pas de longueur imposée, pas de densité cible.
+Rédaction d'un article en une seule génération : analyse, plan, texte intégral, puis contrôle ciblé (chaque titre du plan rédigé, intention, répétitions, faits, cohérence du titre) plutôt que réécriture. Sur un sujet peu documenté, l'agent écrit un article plus court, annonce la limite hors de l'article et marque « à vérifier » ce qu'il ne peut pas confirmer. Sert aussi à corriger ou optimiser un article existant sans relancer de recherche de mots-clés. Pas de longueur imposée, pas de densité cible.
 
 ### `seo-analysis`
 Deux analyses distinctes : **performances** (données réelles obligatoires : Search Console, outil SEO, CSV/JSON) et **concurrentielle** (SERP accessible). Sépare faits et hypothèses, classe les recommandations par impact et confiance, ne produit aucun score artificiel.
@@ -122,18 +129,31 @@ Prépare l'objet de publication JSON, vérifie la configuration et les champs ob
 
 ## Format de sortie d'un article
 
+Une demande d'article livre **quatre parties distinctes**, toujours dans cet ordre. Le plan est un squelette court ; le contenu est rédigé dans la partie 3. Exemples réels, non retouchés : [tests/examples/](tests/examples/).
+
 ```
-Titre SEO : …
-Meta description : …
-Slug : …
-Mot-clé principal : …
-Mots-clés secondaires : …
-Article :
+**1. Analyse SEO**
+- Sujet, intention de recherche, mot-clé principal, mots-clés secondaires, objectif éditorial
+- Titre SEO, meta description, slug
+
+**2. Plan**
+- H1, introduction (rôle), puis H2 / H3 avec une intention d'une ligne
+- conclusion et FAQ (si pertinente) sont des H2
+
+**3. Article**
 # H1
+<introduction rédigée>
+## H2 (titre identique au plan)
+<paragraphes rédigés>
 …
+
+**4. Vérification**
+- Sections du plan rédigées : X/Y
+- Intention, mot-clé, répétitions, faits
+- À vérifier avant publication : …
 ```
 
-Les métadonnées restent hors du corps de l'article. Ce format se convertit directement en JSON de publication (voir `seo-publishing`) :
+Variantes : « seulement le plan » livre les parties 1 et 2 ; « rédige l'article » après un plan validé réutilise ce plan et livre les parties 3 et 4. Les métadonnées restent hors du corps de l'article, et seule la partie 3 devient le corps publié. Ce format se convertit directement en JSON de publication (voir `seo-publishing`) :
 
 ```json
 {
@@ -202,19 +222,38 @@ Instructions de l'agent courtes (~2,4 k caractères), Skills chargés à la dema
 
 ## Tests
 
-[tests/scenarios.json](tests/scenarios.json) décrit 34 scénarios (recherche de mots-clés, rédaction, analyse, publication, comportement général) avec pour chacun : prompt, Skill attendu, politique de recherche web, comportements requis (`must`) et interdits (`must_not`), et dimension évaluée (pertinence, qualité, intention, fiabilité, recommandations, sécurité, tokens). Les fixtures sont dans `tests/fixtures/` :
+[tests/scenarios.json](tests/scenarios.json) décrit 41 scénarios (recherche de mots-clés, rédaction, analyse, publication, comportement général) avec pour chacun : prompt, Skill attendu, politique de recherche web, comportements requis (`must`) et interdits (`must_not`), et dimension évaluée (pertinence, qualité, intention, fiabilité, recommandations, sécurité, tokens). Les fixtures sont dans `tests/fixtures/` :
 
 - `gsc_pages_sample.csv` : export Search Console **fictif** (pages à fortes impressions et CTR faible, cannibalisation sur « cafe filtre », ligne à trop faible volume).
 - `article_sample.md` : article volontairement défectueux (répétitions, introduction générique, statistique non sourcée).
 
+### Tests automatisés (`npm test`, Node 20 ou plus, aucune dépendance)
+
+`tests/check-article.mjs` contrôle mécaniquement une sortie de l'agent : quatre parties dans l'ordre, champs de l'analyse, un seul H1, hiérarchie sans saut, **chaque titre H2/H3 du plan présent dans l'article avec un texte rédigé**, introduction rédigée, article nettement plus long que le plan, absence de marqueurs « à développer », mot-clé dans le H1 sans bourrage, phrases répétées, affirmations chiffrées sans source, métadonnées hors de l'article, et bilan « X/Y » conforme au constat. Il ne juge ni la qualité éditoriale ni l'exactitude des faits.
+
+`tests/article-output.test.mjs` (24 tests) vérifie que :
+
+- les sorties réelles de `tests/examples/` passent : plan seul, article complet, suite d'un plan, article long (1 759 mots), sujet peu documenté ;
+- les défauts injectés sont détectés, dont le défaut d'origine (**plan livré sans contenu**), une section vidée, un titre manquant ou renommé, un saut de niveau, un bilan faux, une statistique sans source, un bourrage de mot-clé.
+
+### Exécutions réelles de l'agent (20/12/2026)
+
+`tests/run-live.ps1` appelle réellement le modèle (`claude -p --agent seo-content-agent`, outils `Skill` et `Read` seulement, sans recherche web). Huit exécutions au total (scénarios 35 à 39 et 41, dont deux relancés), modèle de la session (`claude-sonnet-5-5`), environ 0,11 à 0,24 $ chacune. Les deux premiers essais des scénarios 36 et 39 ont révélé des défauts de l'agent ; la Skill a été corrigée puis ces scénarios relancés :
+
+- scénario 36 : titre de section modifié entre le plan et l'article, bilan « 13/13 » alors que le plan comptait 16 titres, et titre SEO annonçant « 10 idées » pour 8 idées rédigées ;
+- scénario 39 : phrase « Je n'ai pas pu vérifier… » placée dans le corps de l'article, qui n'aurait plus été publiable.
+
 Résultats actuels :
 
-- **Exécutés** : contrôles structurels (JSON valide, frontmatter des 5 fichiers agent/Skills, `model: inherit`, 34 identifiants uniques, absence de référence à un CMS).
-- **Non exécutés** : les 34 scénarios comportementaux (`status: "not_run"`). Mettre à jour ce champ uniquement après exécution réelle avec l'agent.
+- **Passés** : les 24 tests automatisés ; les scénarios 35 à 39 et 41 (`status: "run_passed"`, preuve dans `evidence`) ; le scénario 40 est le test automatique du bilan « X/Y ». Les scénarios 35 à 39 passent le contrôle automatique ; le 41 a été vérifié par lecture.
+- **Non exécutés** : les 34 premiers scénarios (`status: "not_run"`), dont les scénarios de routage, d'analyse et de publication. Mettre à jour ce champ uniquement après exécution réelle avec l'agent.
+- **Limite des preuves** : une seule exécution par scénario ; le modèle n'est pas déterministe, un « réussi » n'est pas une garantie.
 
 ## Limites connues
 
-- Les scénarios comportementaux n'ont pas encore été exécutés ; routage, qualité et consommation de tokens restent à démontrer.
+- 34 scénarios sur 41 n'ont pas encore été exécutés ; le routage entre Skills, l'analyse, la publication et la consommation de tokens restent à démontrer. Les 7 scénarios exécutés l'ont été une seule fois.
+- Le contrôle automatique vérifie la structure et la complétude, pas la qualité éditoriale ni l'exactitude des faits : une relecture humaine reste nécessaire avant toute publication (l'agent liste lui-même ce qui est « à vérifier »).
+- Hors recherche web, l'agent écrit à partir de connaissances générales : sur un sujet récent ou peu documenté, l'article reste volontairement général et signale ses limites.
 - Les scénarios de publication 25 à 27 nécessitent une API simulée, qui n'existe pas.
 - Les longueurs de titre (~60 caractères) et de meta description (140 à 160) sont des repères indicatifs, l'affichage de Google variant.
 - Sans recherche web ni outil SEO, l'analyse concurrentielle et les données chiffrées sont indisponibles.
@@ -224,4 +263,4 @@ Résultats actuels :
 
 - Modifier les règles SEO ou rédactionnelles dans `docs/` uniquement, pas dans les Skills.
 - Ne pas ajouter de fichiers ni de dépendances sans nécessité démontrée.
-- Après modification d'un Skill, ré-exécuter les scénarios concernés.
+- Après modification d'un Skill, lancer `npm test` puis ré-exécuter les scénarios concernés avec `tests/run-live.ps1`.

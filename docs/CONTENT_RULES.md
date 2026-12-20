@@ -9,6 +9,7 @@ Source unique des règles de rédaction, référencée par les Skills.
 - **Utilité** : chaque section apporte une information, un exemple, une méthode ou une décision possible. Pas de remplissage.
 - **Répétitions** : ne pas redire une idée ni réutiliser les mêmes tournures ; varier le vocabulaire sans forcer les synonymes.
 - **Conclusion** : brève, utile (synthèse ou prochaine étape), jamais un résumé artificiellement long.
+- **Complétude** : un plan n'est pas un article. Chaque titre du plan est suivi d'un texte rédigé (introduction, sections, conclusion, FAQ) ; une section qui se résume à une liste de sujets à traiter est un défaut.
 - **Longueur** : déterminée par le sujet et l'intention, pas par un quota de mots.
 - **Faits** : aucun chiffre, étude, citation ni source inventés. Affirmation non vérifiée : la formuler avec prudence ou la signaler à vérifier.
 - **Originalité** : ne pas paraphraser les concurrents ; apporter une structure, des exemples ou un angle propres.

@@ -7,7 +7,7 @@ Contrat de l'API : `docs/API_SPECIFICATION.md`. Configuration : `config/publishi
 
 ## Principes
 
-- Réutilise l'article validé de la conversation ; ne le régénère ni ne le recherche à nouveau.
+- Réutilise l'article validé de la conversation ; ne le régénère ni ne le recherche à nouveau. `body_markdown` contient uniquement la partie « 3. Article » (jamais l'analyse, le plan ni la vérification).
 - Quatre blocs séparés : `article` (contenu), `seo` (métadonnées), `publication` (mode, statut, planification), `api` (configuration, jamais dans l'objet de contenu).
 - N'invente aucun endpoint, en-tête, schéma d'authentification ni code de réponse. Pas de client HTTP fictif.
 

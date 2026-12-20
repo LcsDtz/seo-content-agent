@@ -1,0 +1,10 @@
+{
+  "name": "seo-content-agent-tests",
+  "private": true,
+  "type": "module",
+  "description": "Outillage de test du SEO Content Agent (aucune dépendance). L'agent lui-même n'a ni script ni dépendance.",
+  "scripts": {
+    "test": "node --test tests/article-output.test.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
