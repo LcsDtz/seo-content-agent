@@ -1,0 +1,12 @@
+{
+  "configured": false,
+  "base_url": "",
+  "auth": {
+    "scheme": "",
+    "secret_env_var": ""
+  },
+  "defaults": {
+    "mode": "draft",
+    "language": "fr"
+  }
+}
